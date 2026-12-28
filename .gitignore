@@ -1,0 +1,10 @@
+# 本地私有资料（商务 / 交接文档，不公开）
+_private/
+.claude/
+
+# 依赖与系统文件
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

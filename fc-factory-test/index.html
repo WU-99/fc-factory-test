@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>飞控 · 电调产线测试上位机 · FPV 飞控 / 电调生产测试</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">FC<small>ESC</small></div>
+    <div>
+      <h1>飞控 · 电调产线测试上位机</h1>
+      <p>FC / ESC PRODUCTION TEST STATION · MSP / WEB SERIAL</p>
+    </div>
+  </div>
+  <nav class="view-tabs" id="viewTabs">
+    <button class="view-tab active" data-view="fc" type="button">飞控测试</button>
+    <button class="view-tab" data-view="motor" type="button">电机测试</button>
+    <button class="view-tab" data-view="esc" type="button">单电调测试</button>
+  </nav>
+  <div class="top-tags">
+    <span class="tag">Betaflight MSP v1</span>
+    <span class="tag accent">Web Serial</span>
+    <span class="tag">演示版 v0.1</span>
+    <button class="tag lang-btn" id="btnLang" type="button" title="Switch language / 切换语言">EN</button>
+  </div>
+</header>
+
+<div class="app">
+  <aside class="sidebar">
+    <section class="card">
+      <div class="card-title">工单信息 <span class="card-title-sub">WORK ORDER</span></div>
+      <label class="field"><span>产品型号</span><input id="inModel" type="text" placeholder="如：5 寸穿越机飞控 F405"></label>
+      <label class="field"><span>SN / 条码</span><input id="inSn" type="text" placeholder="留空自动生成"></label>
+      <div class="field-row">
+        <label class="field"><span>工单号</span><input id="inOrder" type="text" placeholder="可选"></label>
+        <label class="field"><span>操作员</span><input id="inOperator" type="text" placeholder="可选"></label>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">设备连接 <span class="card-title-sub">CONNECTION</span></div>
+      <div class="segmented">
+        <label><input type="radio" name="mode" value="sim" checked><span>模拟器</span></label>
+        <label><input type="radio" name="mode" value="serial"><span>串口（真实飞控）</span></label>
+      </div>
+      <p class="hint" id="modeHint"></p>
+      <label class="field" id="simFaultField"><span>模拟板状态</span>
+        <select id="simFault">
+          <option value="ok">正常板（全部测试通过）</option>
+          <option value="gyro">陀螺仪故障（零偏/噪声超标）</option>
+          <option value="voltage">电压采样异常（4.35 V）</option>
+          <option value="baro">气压计故障（固件未识别到气压计）</option>
+          <option value="motor">电机故障（M3 无转速）</option>
+          <option value="phase">电机缺相（M2 低速无法起转、带载偏弱/电流高）</option>
+          <option value="phase_light">电机轻缺相（M2 可起转、转速约低 3–4%、稍不稳）</option>
+          <option value="stutter">电机间歇卡顿（M4 周期性掉速、遥测错误高）</option>
+          <option value="stall">电机失速（M3 峰值阶段转速突降后恢复）</option>
+          <option value="storage">存储故障（无黑匣子 / 无 SD 卡）</option>
+        </select>
+      </label>
+      <div class="field-row">
+        <label class="field"><span>波特率（仅串口模式）</span>
+          <select id="baud">
+            <option value="115200" selected>115200</option>
+            <option value="57600">57600</option>
+            <option value="230400">230400</option>
+            <option value="1000000">1000000</option>
+          </select>
+        </label>
+      </div>
+      <div class="conn-row">
+        <button class="btn primary" id="btnConnect">连接模拟器</button>
+        <button class="btn ghost" id="btnDisconnect" disabled>断开</button>
+      </div>
+    </section>
+
+    <section class="card" id="cardChecks">
+      <div class="card-title">测试项 <span class="card-title-sub">CHECKLIST</span></div>
+      <div class="chk-list" id="stepChecks"></div>
+      <p class="hint">“固件与板卡信息”为必测项，其余按产线工艺勾选。无气压计的板子请取消勾选“气压计”；无板载黑匣子 / 无 SD 卡槽的板子对应项保持关闭（默认关闭）。</p>
+    </section>
+
+    <section class="card" id="cardThresholds">
+      <div class="card-title">判定阈值 <span class="card-title-sub">THRESHOLDS</span></div>
+      <div class="field-row">
+        <label class="field"><span>陀螺零偏上限 (°/s)</span><input id="inGyroBias" type="number" step="0.1" value="3"></label>
+        <label class="field"><span>陀螺噪声 σ 上限 (°/s)</span><input id="inGyroNoise" type="number" step="0.1" value="1.0"></label>
+      </div>
+      <div class="field-row" style="margin-top:8px">
+        <label class="field"><span>电压下限 (V)</span><input id="inVmin" type="number" step="0.05" value="4.6"></label>
+        <label class="field"><span>电压上限 (V)</span><input id="inVmax" type="number" step="0.05" value="5.4"></label>
+      </div>
+      <div class="field-row" style="margin-top:8px">
+        <label class="field"><span>电机数量</span>
+          <select id="inMotorCount">
+            <option value="4" selected>4 路</option>
+            <option value="8">8 路</option>
+          </select>
+        </label>
+        <label class="field"><span>测试油门 (%)</span><input id="inMotorPct" type="number" min="5" max="15" step="1" value="10"></label>
+      </div>
+      <div class="field-row" style="margin-top:8px">
+        <label class="field"><span>飞控测试 · 电机 RPM 下限 (RPM)</span><input id="inMotorRpmMin" type="number" min="50" step="100" value="500"></label>
+      </div>
+      <div class="field-row" style="margin-top:8px">
+        <label class="field"><span>气压噪声 σ 上限 (cm)</span><input id="inBaroNoise" type="number" min="0.5" step="1" value="20"></label>
+        <label class="field"><span>气压响应下限 (cm)</span><input id="inBaroDelta" type="number" min="20" step="50" value="200"></label>
+      </div>
+      <p class="hint" style="margin-bottom:0">加速度计重力幅值判定固定为 0.85–1.15 g。气压响应测试需把飞控放进密封袋/密封盒并轻压（模拟器会自动演示）。电机测试通过飞控 RPM 遥测自动判定，需开启双向 DShot / ESC 遥测。USB 供电时电压测试项请按实际供电方式调整阈值或取消勾选。</p>
+    </section>
+
+    <section class="card safety">
+      <label class="chk big">
+        <input type="checkbox" id="safetyLatch" checked>
+        <span class="chk-text"><b>已拆下全部螺旋桨</b><small>默认已确认（未拆桨请取消勾选，取消后禁止电机输出）</small></span>
+      </label>
+    </section>
+  </aside>
+
+  <main class="main">
+    <section class="toolbar card">
+      <div class="conn-status">
+        <span class="dot" id="connDot"></span>
+        <div>
+          <div class="conn-label">设备状态</div>
+          <div class="conn-text" id="connText">未连接</div>
+        </div>
+      </div>
+      <div class="toolbar-actions" id="fcActions">
+        <button class="btn primary lg" id="btnStart" disabled>▶ 开始测试</button>
+        <button class="btn danger lg" id="btnStop" disabled>■ 停止</button>
+      </div>
+    </section>
+
+    <div id="fcView">
+      <section class="steps-head">
+        <h2>测试流程</h2>
+        <span class="steps-sub">TEST SEQUENCE · 自动逐项执行</span>
+      </section>
+      <section class="steps" id="steps"></section>
+    </div>
+
+    <section id="motorView" class="hidden">
+      <div class="card motor-tool-card">
+        <div class="motor-tool-head">
+          <div>
+            <h2>独立电机测试 <span class="card-title-sub">STANDALONE MOTOR TEST</span></h2>
+            <p class="hint">独立于飞控测试流程：油门与转速口径对齐 Betaflight 电机测试（油门为 1000–2000 原始值，1000 = 停止，2000 = 100%；转速为飞控 MSP 遥测上报的 RPM）。流程：低油门起转检查（电调检查）→ 升速到峰值油门保持（大电流 / 高转速）→ 缓慢降回低油门后停止；实时显示每路 RPM、电流、电压、温度、Err，筛查不转、疑似卡顿 / 失速、疑似缺相与电调异常（需开启双向 DShot / ESC 遥测）。</p>
+          </div>
+          <span class="motor-state idle" id="motorState">未输出</span>
+        </div>
+        <div class="motor-tool-grid">
+          <div class="motor-pick">
+            <div class="card-title">选择电机 <span class="card-title-sub">MOTORS</span></div>
+            <div class="motor-chips" id="motorPicks"></div>
+          </div>
+          <div class="motor-throttle">
+            <div class="card-title">峰值油门 <span class="card-title-sub">PEAK THROTTLE</span></div>
+            <div class="throttle-row">
+              <input type="range" id="motorThrottleRange" min="1050" max="2000" step="1" value="1300">
+              <input id="motorThrottle" type="number" min="1050" max="2000" step="1" value="1300">
+              <span>MSP</span>
+            </div>
+            <div class="motor-limit-row">
+              <label class="field"><span>本页判定 RPM 下限 (RPM)</span><input id="motorRpmMin" type="number" min="50" max="50000" step="100" value="500"></label>
+            </div>
+            <div class="hint" id="motorThrottleHint"></div>
+          </div>
+        </div>
+        <div class="motor-actions">
+          <button class="btn primary lg" id="btnMotorStart" disabled>▶ 启动输出</button>
+          <button class="btn danger lg" id="btnMotorStop" disabled>■ 停止输出</button>
+          <span class="motor-timer" id="motorTimer"></span>
+        </div>
+        <div class="motor-manual" id="motorManualBox">
+          <div class="motor-manual-head">
+            <div class="card-title">手动油门 <span class="card-title-sub">MANUAL THROTTLE</span></div>
+            <span class="hint">不启动自动流程：直接拖动滑杆即给所选电机输出，数值与 Betaflight 电机测试滑块一致（1000 = 停止，2000 = 100% 油门）。鼠标放在滑杆上直接滚动滚轮即可调节（步进 25，向上滚增大、向下滚减小，同 Betaflight 电机页；鼠标下方这一行内均生效，未连接 / 自动流程运行中不生效、页面正常滚动）。拖回 1000 或点「■ 停止输出」立即停转；切回飞控测试 / 断开连接同样停转。</span>
+          </div>
+          <div class="throttle-row manual-row">
+            <input type="range" id="motorManualRange" min="1000" max="2000" step="1" value="1000" disabled>
+            <input id="motorManual" type="number" min="1000" max="2000" step="1" value="1000" disabled>
+            <span class="motor-manual-msp" id="motorManualMsp">1000 · 停止</span>
+          </div>
+        </div>
+        <div class="motor-live" id="motorLive">
+          <div class="live-item"><span>平均转速</span><b id="liveRpmAvg">—</b><span class="live-unit">RPM</span></div>
+          <div class="live-item"><span>实时总电流</span><b id="liveCur">—</b><span class="live-unit">A</span></div>
+          <div class="live-item"><span>实时电压</span><b id="liveVolt">—</b><span class="live-unit">V</span></div>
+          <div class="live-item"><span>最高温度</span><b id="liveTemp">—</b><span class="live-unit">°C</span></div>
+          <div class="live-item"><span>最大 Err</span><b id="liveErr">—</b><span class="live-unit">%</span></div>
+        </div>
+        <div class="live-src" id="liveSrc"></div>
+        <div class="motor-table-wrap">
+          <table class="motor-table">
+            <thead><tr><th>电机</th><th>状态</th><th>实时 RPM</th><th>最大 RPM</th><th>同组偏差 %</th><th>波动 CV%</th><th>掉速</th><th>错误 %</th><th>电流 A</th><th>电压 V</th><th>温度 °C</th><th>结论</th></tr></thead>
+            <tbody id="motorRows"></tbody>
+          </table>
+        </div>
+        <p class="hint motor-diag-hint" id="motorDiagHint"></p>
+      </div>
+      <div class="card motor-thr-card" id="motorThrCard">
+        <div class="motor-tool-head">
+          <div>
+            <div class="card-title" style="margin-bottom:2px">电机测试配置 <span class="card-title-sub">MOTOR TEST SETTINGS</span></div>
+            <p class="hint" style="margin:0">① 在「测试项」里勾选要参与判定的项目；② 需要时改「判定阈值」，改完立即生效（飞控测试的电机项筛查也共用这些阈值）；③ 改好后点「保存当前」存成一个配置方案，试另一种电机 / 电调时可「另存为新方案…」，之后用下拉框切换。首次使用自动把默认值存为「默认配置1」。</p>
+          </div>
+        </div>
+        <div class="cfg-bar" id="cfgBarMotor"></div>
+        <div class="thr-sec-title">1. 测试项 <span>勾选参与判定的项目；取消「低油门起转检查」后自动流程跳过 5% 低速阶段</span></div>
+        <div class="motor-checks" id="motorChecks"></div>
+        <div class="thr-sec-title">2. 判定阈值 <span>超过上限就判异常；只测 1 路时「同组对比」和「轻缺相辅助」不生效</span></div>
+        <div id="motorThrGrid"></div>
+      </div>
+    </section>
+
+    <section id="escView" class="hidden">
+      <div class="card motor-tool-card">
+        <div class="motor-tool-head">
+          <div>
+            <h2>单电调测试 <span class="card-title-sub">SINGLE ESC TEST</span></h2>
+            <p class="hint">用一只优质电调（标样）采集基准，再对待测电调做同样输出并逐项对比：转速、电流、温度、温升、电压跌落、转速波动 CV、Err 任一超出容差，或筛查异常，即判「不合格」（需开启双向 DShot / ESC 遥测）。</p>
+          </div>
+          <span class="motor-state idle" id="escState">未测试</span>
+        </div>
+        <div class="esc-grid">
+          <div>
+            <div class="card-title">测试设置 <span class="card-title-sub">SETUP</span></div>
+            <div class="field-row">
+              <label class="field"><span>电调通道</span>
+                <select id="escChannel">
+                  <option value="0" selected>M1</option>
+                  <option value="1">M2</option>
+                  <option value="2">M3</option>
+                  <option value="3">M4</option>
+                  <option value="4">M5</option>
+                  <option value="5">M6</option>
+                  <option value="6">M7</option>
+                  <option value="7">M8</option>
+                </select>
+              </label>
+              <label class="field"><span>峰值油门 (MSP 1050–2000)</span><input id="escThrottle" type="number" min="1050" max="2000" step="1" value="1300"></label>
+            </div>
+            <div class="hint" id="escThrottleHint"></div>
+          </div>
+          <div>
+            <div class="card-title">优质电调基准 <span class="card-title-sub">GOLDEN REFERENCE</span></div>
+            <div id="escBaseline"></div>
+          </div>
+        </div>
+        <div class="motor-actions">
+          <button class="btn ghost lg" id="btnEscLearn" disabled>采集基准（优质电调）</button>
+          <button class="btn primary lg" id="btnEscTest" disabled>▶ 测试并判定</button>
+          <button class="btn danger lg" id="btnEscStop" disabled>■ 停止输出</button>
+          <span class="motor-timer" id="escTimer"></span>
+        </div>
+        <div id="escResult"></div>
+        <div class="esc-tol-wrap">
+          <div class="card-title">对标容差 <span class="card-title-sub">REFERENCE TOLERANCES</span></div>
+          <p class="hint" style="margin:0 0 8px">与优质基准对比时允许的偏差，改完立即生效并自动记住（独立于电机测试的配置方案）。</p>
+          <div class="motor-thr-grid esc-tol-grid" id="escTolGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card console-card">
+      <div class="console-head">
+        <span>运行日志</span>
+        <span class="console-sub">MSP TRACE</span>
+        <button class="link-btn" id="btnClearLog">清空</button>
+      </div>
+      <div class="console" id="consoleLog"></div>
+    </section>
+
+    <section id="report" class="hidden"></section>
+  </main>
+</div>
+
+<div class="modal-root" id="modalRoot"></div>
+<script src="i18n.js"></script>
+<script src="app.js" defer></script>
+</body>
+</html>
