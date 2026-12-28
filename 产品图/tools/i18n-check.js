@@ -1,4 +1,4 @@
-// i18n 自检（同移交说明 5.10）：在 fc-factory-test/ 目录下运行：node ../产品图/tools/i18n-check.js
+// i18n 自检：在 fc-factory-test/ 目录下运行：node ../产品图/tools/i18n-check.js
 // 期望输出：EN keys: 568 dups: 0 placeholder mismatch: 0 EN CJK: 0 missing JS keys: 0 []
 const fs = require('fs'), vm = require('vm');
 const src = fs.readFileSync('i18n.js', 'utf8');
