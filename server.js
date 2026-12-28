@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = 4173;
-const ROOT = __dirname;
+const ROOT = __dirname + path.sep; // 末尾分隔符，防止 startsWith(ROOT) 匹配到同名前缀的兄弟目录
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',

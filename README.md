@@ -53,4 +53,5 @@ node server.js
 ## 说明
 
 - Demo / 演示版，非 Betaflight 官方工具；Betaflight 为其各自所有者的商标。
+- 未附开源许可证，默认保留所有权利；复用或二次分发前请先联系作者。
 - 技术细节（MSP 帧格式、字段换算、筛查阈值、已知限制）见 [fc-factory-test/README.md](fc-factory-test/README.md)。
