@@ -30,7 +30,7 @@ const server = http.createServer((req, res) => {
       return;
     }
     // 不对外提供隐藏目录（.git 等）与本地私有目录（_private，已被 .gitignore 排除）
-    if (rel.split(/[\\/]/).some((seg) => seg.startsWith('.') || seg === '_private')) {
+    if (rel.split(/[\\/]/).some((seg) => seg.startsWith('.') || seg.replace(/[. ]+$/, '').toLowerCase() === '_private')) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Not found');
       return;
